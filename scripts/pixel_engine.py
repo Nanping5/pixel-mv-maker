@@ -384,6 +384,138 @@ def draw_tree_px(canvas: np.ndarray, cx: int, base_y: int, season: str = "summer
     draw_circle_px(canvas, cx - 2 * size + sx, cy - 5 * size, max(2, r - 3), c_l)
 
 
+def draw_starfield_px(canvas: np.ndarray, t: float, y_max: int = None, count: int = 34,
+                      seed: int = 10, col_a=(186, 208, 248), col_b=(246, 232, 198)):
+    """Draw twinkling layered pixel stars across the upper sky."""
+    ym = min(PH, int(y_max)) if y_max is not None else max(16, int(PH * 0.55))
+    rng = np.random.default_rng(seed)
+    xs = rng.integers(2, max(3, PW - 2), size=count)
+    ys = rng.integers(2, max(3, ym), size=count)
+    phs = rng.uniform(0.0, 6.283, size=count)
+    for i in range(count):
+        tw = 0.5 + 0.5 * math.sin(t * 2.4 + float(phs[i]))
+        col = col_a if (i % 2 == 0) else col_b
+        if tw > 0.78:
+            draw_star_px(canvas, int(xs[i]), int(ys[i]), 1, col)
+        elif tw > 0.25:
+            put_px(canvas, int(xs[i]), int(ys[i]), col)
+
+
+def draw_rich_cloud_px(canvas: np.ndarray, cx: int, cy: int, w: int = 56, h: int = 14,
+                       top_col=(252, 248, 242), mid_col=(224, 218, 228),
+                       bot_col=(166, 158, 184), seed: int = 1):
+    """Draw a multi-layered volumetric 16-bit pixel cloud with shaded underside."""
+    rng = np.random.default_rng(seed)
+    n_puffs = max(4, int(w) // 9)
+    for i in range(n_puffs):
+        u = i / max(1, n_puffs - 1)
+        px = int(cx - w // 2 + u * w)
+        arch = math.sin(u * math.pi)
+        r = max(3, int(h * (0.42 + 0.52 * arch) + int(rng.integers(-1, 2))))
+        py = int(cy - arch * (h * 0.35))
+        draw_circle_px(canvas, px, py + 2, r, bot_col)
+        draw_circle_px(canvas, px, py, r, mid_col)
+        draw_circle_px(canvas, px - 1, py - max(1, r // 3), max(2, int(r * 0.72)), top_col)
+    fill_rect(canvas, cx - w // 2 - 2, cy + h // 3, w + 4, max(2, h // 4), bot_col)
+
+
+def draw_mountain_range_px(canvas: np.ndarray, base_y: int, amp: float = 28.0,
+                           freq: float = 0.035, phase: float = 0.5,
+                           col_body=(38, 48, 78), col_hi=(68, 86, 124),
+                           col_snow=None, snow_line: float = 0.62, offset_x: float = 0.0):
+    """Draw jagged parallax pixel mountains with sunlit ridge shading and optional snow caps."""
+    for x in range(PW):
+        sx = x + offset_x
+        v1 = math.sin(sx * freq + phase)
+        v2 = 0.45 * math.sin(sx * freq * 2.3 + phase * 1.7)
+        v3 = 0.22 * math.cos(sx * freq * 5.1 - phase)
+        h_norm = max(0.0, min(1.0, 0.5 + 0.38 * v1 + 0.25 * v2 + 0.12 * v3))
+        h = int(amp * h_norm)
+        if h <= 0:
+            continue
+        top_y = int(base_y) - h
+        slope = (math.cos(sx * freq + phase) * freq
+                 + 0.45 * math.cos(sx * freq * 2.3 + phase * 1.7) * freq * 2.3)
+        col = col_hi if slope > 0 else col_body
+        fill_rect(canvas, x, top_y, 1, h, col)
+        if slope > 0:
+            put_px(canvas, x, top_y, lerp_color(col_hi, (255, 246, 232), 0.24))
+        if col_snow is not None and h_norm > snow_line:
+            snow_h = max(1, int((h_norm - snow_line) * amp * 0.55))
+            scol = col_snow if slope > 0 else lerp_color(col_snow, col_body, 0.42)
+            fill_rect(canvas, x, top_y, 1, min(h, snow_h), scol)
+
+
+def draw_ocean_waves_px(canvas: np.ndarray, t: float, y_start: int = 74, layers: int = 3,
+                        colors=None, foam_col=(214, 238, 255), amp: float = 6.0):
+    """Draw multi-layered rolling pixel ocean swells with animated whitecap foam."""
+    if colors is None:
+        colors = [(36, 62, 102), (24, 46, 82), (14, 30, 60)]
+    span = max(8, (PH - y_start) // max(1, layers))
+    for i in range(layers):
+        y0 = y_start + i * span
+        wcol = colors[min(i, len(colors) - 1)]
+        freq = 0.042 + i * 0.012
+        spd = 2.6 + i * 1.3
+        la = amp * (0.75 + 0.25 * i)
+        for x in range(PW):
+            wy = int(y0 + math.sin(x * freq + t * spd + i * 1.5) * la
+                     + math.cos(x * freq * 2.0 - t * spd) * (la * 0.3))
+            fill_rect(canvas, x, wy, 1, PH - wy, wcol)
+            if (x + int(t * (18 + i * 6))) % 5 < 3:
+                fill_rect(canvas, x, wy, 1, 2, foam_col)
+
+
+def draw_water_reflection_px(canvas: np.ndarray, cx: int, y_start: int, y_end: int = None,
+                             t: float = 0.0, color=(236, 232, 206), base_w: int = 12):
+    """Draw shimmering horizontal pixel light reflection bands across water."""
+    ye = min(PH, int(y_end)) if y_end is not None else PH - 2
+    for ry in range(max(0, int(y_start)), ye, 2):
+        sw = max(2, int(base_w + (ry - y_start) * 0.35))
+        sh = int(round(math.sin(t * 2.6 + ry * 0.35) * 3.0))
+        fill_rect(canvas, cx - sw // 2 + sh, ry, sw, 1, color)
+
+
+def draw_branch_px(canvas: np.ndarray, x0: int, y0: int, length: float, angle: float,
+                   thickness: int = 3, depth: int = 3, color=(18, 16, 28), hi_col=None):
+    """Recursively draw crisp pixelated organic tree branches for foreground framing."""
+    if depth <= 0 or length < 4:
+        return
+    x1 = int(round(x0 + math.cos(angle) * length))
+    y1 = int(round(y0 + math.sin(angle) * length))
+    for off in range(-thickness // 2, thickness // 2 + 1):
+        draw_line_px(canvas, x0 + off, y0, x1 + off, y1, color)
+        draw_line_px(canvas, x0, y0 + off, x1, y1 + off, color)
+    if hi_col is not None and thickness >= 2:
+        draw_line_px(canvas, x0, y0 - 1, x1, y1 - 1, hi_col)
+    draw_branch_px(canvas, x1, y1, length * 0.68, angle - 0.42, max(1, thickness - 1), depth - 1, color, hi_col)
+    draw_branch_px(canvas, x1, y1, length * 0.64, angle + 0.36, max(1, thickness - 1), depth - 1, color, hi_col)
+
+
+def draw_gear_px(canvas: np.ndarray, cx: int, cy: int, r_out: int = 18, r_in: int = 5,
+                 teeth: int = 10, angle: float = 0.0, col_main=(186, 144, 72),
+                 col_hi=(242, 212, 134), col_sh=(78, 54, 28), hole_col=(20, 16, 26)):
+    """Draw a rotating detailed pixel cogwheel (useful for clockwork, steampunk, sci-fi)."""
+    for i in range(teeth):
+        a = angle + i * (2.0 * math.pi / max(3, teeth))
+        tx = cx + int(round(math.cos(a) * (r_out + 2)))
+        ty = cy + int(round(math.sin(a) * (r_out + 2)))
+        fill_rect(canvas, tx - 2, ty - 2, 4, 4, col_sh)
+        fill_rect(canvas, tx - 1, ty - 1, 3, 3, col_main)
+        put_px(canvas, tx - 1, ty - 1, col_hi)
+    draw_circle_px(canvas, cx, cy, r_out, col_main, border=col_sh)
+    draw_circle_px(canvas, cx, cy, max(2, r_out - 3), col_sh)
+    draw_circle_px(canvas, cx, cy, max(2, r_out - 4), hole_col)
+    for sp_i in range(4):
+        a = angle + sp_i * (math.pi / 2.0)
+        x2 = cx + int(round(math.cos(a) * max(2, r_out - 3)))
+        y2 = cy + int(round(math.sin(a) * max(2, r_out - 3)))
+        draw_line_px(canvas, cx, cy, x2, y2, col_main)
+        draw_line_px(canvas, cx, cy - 1, x2, y2 - 1, col_hi)
+    draw_circle_px(canvas, cx, cy, r_in, col_hi, border=col_sh)
+    draw_circle_px(canvas, cx, cy, max(1, r_in - 2), col_sh)
+
+
 # =====================================================================
 # Full-Resolution Post Layers & Transitions
 # =====================================================================
