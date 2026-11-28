@@ -4,9 +4,11 @@ Every audio track deserves its **own rich pixel-art world, color arc, and varied
 
 ---
 
-## 1. Pre-Invocation Theme Selection Menu (Required Before Production)
+## 1. Pre-Invocation Original Theme Ideation (No Fixed Presets!)
 
-Before executing Step 1, present **5–6 distinct, contrasting visual themes** tailored to the track (or drawn from the catalog below) and explicitly invite the user to pick one **or describe a custom theme**. Do not start generating scenes until the user confirms.
+Before executing Step 1, **autonomously ideate 4–5 distinct, contrasting original visual themes** derived directly from the current track's title, lyrics, tempo, and mood, and explicitly invite the user to pick one **or describe a custom theme**. Do **NOT** copy-paste a static theme list or reuse fixed scene templates across songs.
+
+The stylistic dimensions below are **open creative inspiration axes** (not a fixed template menu) to help ensure high diversity across runs:
 
 | Theme Archetype | Color Palette | Lighting & Mood | Signature Visual Motifs (Mostly Character-Free!) |
 |---|---|---|---|
